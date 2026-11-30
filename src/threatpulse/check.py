@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
 from urllib.parse import urlsplit, urlunsplit
@@ -6,6 +7,7 @@ import idna
 
 Address = IPv4Address | IPv6Address
 Network = IPv4Network | IPv6Network
+DOMAIN_LABEL = re.compile(r"[a-z0-9_-]{1,63}")
 
 
 @dataclass(frozen=True)
@@ -49,9 +51,18 @@ def normalize_ip(value: str) -> Address:
 
 
 def normalize_domain(value: str) -> str:
-    domain = idna.encode(value, uts46=True, transitional=False).decode("ascii").removesuffix(".")
+    if value.isascii():
+        domain = value.lower()
+    else:
+        domain = idna.encode(value, uts46=True, transitional=False).decode("ascii")
+    domain = domain.removesuffix(".")
     labels = domain.split(".")
-    if len(labels) < 2 or labels[-1].isdigit():
+    if (
+        len(domain) > 253
+        or len(labels) < 2
+        or labels[-1].isdigit()
+        or not all(DOMAIN_LABEL.fullmatch(label) for label in labels)
+    ):
         raise ValueError("Invalid domain")
     return domain
 

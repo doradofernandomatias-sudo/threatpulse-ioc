@@ -59,6 +59,31 @@ def test_update_fetches_then_reuses_all_feeds(cache_env, payloads, monkeypatch):
     assert len(requested) == len(payloads)
 
 
+@pytest.mark.parametrize("domain", ["xn--e28h.ws", "ab--cd.com"])
+def test_ascii_hosts_are_kept_in_domain_and_url_feeds(cache_env, payloads, monkeypatch, domain):
+    sources = {source.key: source.url for source in IOC_SOURCES}
+    url = f"https://{domain}/login"
+    payloads[sources["cert-pl"]] += f"{domain.upper()}.\n".encode("ascii")
+    payloads[sources["openphish"]] += f"{url}\n".encode("ascii")
+
+    def serve(request):
+        return httpx.Response(200, content=payloads[str(request.url)])
+
+    monkeypatch.setattr(cli, "HTTP", lambda: HTTP(httpx.MockTransport(serve)))
+    result = runner.invoke(cli.app, ["update", "--format", "json"])
+    assert result.exit_code == 0, result.output
+
+    for indicator, expected in (
+        (domain.upper() + ".", {"CERT.pl"}),
+        (url, {"CERT.pl", "OpenPhish"}),
+    ):
+        result = runner.invoke(cli.app, ["check", indicator, "--format", "json"])
+        assert result.exit_code == 0, result.output
+        report = json.loads(result.output)
+        assert report["verdict"] == "malicious"
+        assert {row["source"] for row in report["matches"]} == expected
+
+
 @pytest.mark.parametrize("corruption", ["header", "truncated", "deflate"])
 def test_corrupt_phishtank_does_not_abort(cache_env, payloads, monkeypatch, corruption):
     source = next(source for source in IOC_SOURCES if source.key == "phishtank")
