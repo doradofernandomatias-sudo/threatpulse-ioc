@@ -23,6 +23,9 @@ def test_update_fetches_then_reuses_all_feeds(cache_env, payloads, monkeypatch):
 
     def serve(request):
         assert request.headers["user-agent"] == USER_AGENT
+        assert request.headers["user-agent"].endswith(
+            " (+https://github.com/g0xlden/threatpulse-ioc)"
+        )
         url = str(request.url)
         requested.append(url)
         return httpx.Response(200, content=payloads[url])

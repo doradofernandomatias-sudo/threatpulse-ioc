@@ -24,7 +24,7 @@ dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 threatpulse = "threatpulse.cli:app"
 
 [project.urls]
-Repository = "https://github.com/doradofernandomatias-sudo/threatpulse-ioc"
+Repository = "https://github.com/g0xlden/threatpulse-ioc"
 
 [tool.setuptools.packages.find]
 where = ["src"]
