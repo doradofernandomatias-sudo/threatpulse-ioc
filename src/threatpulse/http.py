@@ -8,9 +8,7 @@ import httpx
 
 from threatpulse import __version__
 
-USER_AGENT = (
-    f"ThreatPulse-IOC/{__version__} (+https://github.com/doradofernandomatias-sudo/threatpulse-ioc)"
-)
+USER_AGENT = f"ThreatPulse-IOC/{__version__} (+https://github.com/g0xlden/threatpulse-ioc)"
 RETRYABLE = {408, 429, 500, 502, 503, 504}
 T = TypeVar("T")
 
