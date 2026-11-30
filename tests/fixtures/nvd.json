@@ -1,0 +1,26 @@
+{
+  "resultsPerPage": 1,
+  "startIndex": 0,
+  "totalResults": 1,
+  "format": "NVD_CVE",
+  "version": "2.0",
+  "vulnerabilities": [
+    {
+      "cve": {
+        "id": "CVE-2021-44228",
+        "published": "2021-12-10T10:15:09.143",
+        "descriptions": [
+          {"lang": "en", "value": "Apache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1)"}
+        ],
+        "metrics": {
+          "cvssMetricV31": [
+            {"source":"nvd@nist.gov","type":"Primary","cvssData":{"version":"3.1","baseScore":10.0}}
+          ],
+          "cvssMetricV2": [
+            {"source":"nvd@nist.gov","type":"Primary","cvssData":{"version":"2.0","baseScore":9.3}}
+          ]
+        }
+      }
+    }
+  ]
+}

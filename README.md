@@ -1,2 +1,101 @@
-# threatpulse-ioc
-Python CLI for threat intelligence: recent CVEs (NVD + CISA KEV) and IOC checks against free public feeds.
+# ThreatPulse-IOC
+
+ThreatPulse is a local-first CLI for defensive threat intelligence. It ranks recent NVD CVEs,
+marks CISA Known Exploited Vulnerabilities (KEV), and looks up IPs, domains and URLs in public
+feeds. No API keys, database or paid hosting are required.
+
+## Install and use
+
+Requires Python 3.11+. On PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+
+threatpulse cves --days 7 --keyword linux --format md --output cves.md
+threatpulse update
+threatpulse check 1.10.16.1 --format json
+threatpulse check example.org --format md --output indicator.md
+```
+
+All three commands accept `--format md|json` and `--output FILE`. Without either option they
+display a Rich terminal report. When only an output path is given, a `.json` suffix selects
+JSON; otherwise the file is Markdown. `cves` searches a 1–120-day publication window and
+sorts by the best available CVSS score, preferring v4, v3.1, v3.0, then v2 for each CVE.
+If KEV is unavailable, membership is unknown (`null` in JSON); NVD results still appear,
+but the command exits with status 1. A partial `update` reports every source and exits 1.
+
+## Docker
+
+```sh
+docker build -t threatpulse-ioc .
+docker run --rm -v threatpulse-cache:/home/threatpulse/.cache/threatpulse threatpulse-ioc update
+docker run --rm -v threatpulse-cache:/home/threatpulse/.cache/threatpulse threatpulse-ioc check 1.10.16.1
+docker run --rm -v threatpulse-cache:/home/threatpulse/.cache/threatpulse threatpulse-ioc cves --days 7 --format json > cves.json
+```
+
+The container runs as UID 10001, not root. Reuse the named volume to persist the cache.
+Save reports by redirecting standard output as above or by mounting a directory writable
+by that UID and passing `--output`.
+
+## Architecture and verdicts
+
+```mermaid
+flowchart LR
+    Update["update"] --> Sources["Feed connectors"]
+    Sources <-->|"Snapshots and validators"| Cache["Local TTL cache"]
+    Check["check"] -->|"Read only"| Cache
+    CVEs["cves"] -->|"CISA KEV"| Cache
+    CVEs -->|"Paced requests"| NVD["NVD CVE API"]
+    Update --> Reports["Rich / Markdown / JSON"]
+    Check --> Reports
+    CVEs --> Reports
+```
+
+- **Malicious:** at least one match from DROP, OpenPhish, PhishTank, CERT.pl or Emerging Threats.
+- **Suspicious:** only CINS or Tor matches. Being a Tor exit is not evidence of malicious activity.
+- **No data:** no matches in available snapshots. This does not mean the indicator is safe.
+
+IPs match exact records and CIDRs; domains match exact records or listed parents; URLs match
+an exact normalized URL or their host. `check` is offline: it never visits a URL or resolves
+a domain. Results report matching sources and cache coverage, including stale or missing data.
+The cache defaults to `~/.cache/threatpulse/`; set `THREATPULSE_CACHE_DIR` to override it.
+Expired snapshots are conditionally revalidated when possible. A failed refresh keeps the
+previous usable copy.
+
+## Sources
+
+All requests use a project-specific User-Agent. The unauthenticated NVD limit is five
+requests per 30 seconds, so requests within one command are spaced just over six seconds
+apart. Avoid running concurrent NVD commands from one IP. Feed pulls use publisher endpoints
+with TTLs instead of scraping.
+
+| Source | Data | TTL | Publisher terms and reuse |
+| --- | --- | --- | --- |
+| [NVD CVE API 2.0](https://nvd.nist.gov/developers/vulnerabilities) | CVEs and CVSS | Live | [NVD API terms](https://nvd.nist.gov/developers/terms-of-use). This product uses data from the NVD API but is not endorsed or certified by the NVD. |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known exploitation | 6h | Use the published catalog and preserve source attribution. |
+| [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/) | IPv4 and IPv6 CIDRs | 1h | Follow Spamhaus DROP terms and attribution instructions; retain the feed's notices. |
+| [OpenPhish Community](https://openphish.com/phishing_feeds.html) | Phishing URLs | 12h | Community tier; follow [OpenPhish terms](https://openphish.com/terms.html), including redistribution restrictions. |
+| [PhishTank](https://phishtank.org/developer_info.php) | Verified online phishing URLs, gzip JSON | 12h | Use the published no-key bulk endpoint, subject to PhishTank's developer limits and terms. |
+| [CERT.pl](https://cert.pl/en/posts/2020/03/ostrzezenia_phishing/) | Harmful domains | 1h | Follow CERT.pl's blocklist use and reuse instructions. |
+| [Emerging Threats Open](https://rules.emergingthreats.net/blockrules/) | Compromised IPs | 6h | Use the public Open list; confirm upstream license notices before redistribution. |
+| [CINS](https://cinsscore.com/) | Contextual IP reputation | 6h | Public list; check the publisher's terms before reuse beyond local lookups. |
+| [Tor Project](https://check.torproject.org/torbulkexitlist) | Tor exit IPs | 1h | Use as context only; review Tor Project terms before reusing the exit list. |
+
+URLhaus, ThreatFox and Feodo Tracker are not used: their feeds require authentication
+or did not meet the unauthenticated freshness requirement. The MIT license applies to
+the project's code, not upstream feeds. Do not commit or redistribute cached feeds.
+
+## Development
+
+```sh
+python -m pip install -e ".[dev]"
+ruff check .
+ruff format --check .
+pytest
+```
+
+Tests use small offline fixtures and mocked requests. See the
+[maintainer guide](MAINTAINER_GUIDE.md) and
+[architecture walkthrough](APRENDIZAJE_Y_ARQUITECTURA.md) in Spanish.
