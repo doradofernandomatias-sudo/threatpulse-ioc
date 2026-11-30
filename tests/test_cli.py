@@ -5,8 +5,10 @@ import pytest
 from typer.testing import CliRunner
 
 from threatpulse import cli
+from threatpulse.cache import Cache
 from threatpulse.cves import NVD_URL
 from threatpulse.http import HTTP, USER_AGENT
+from threatpulse.sources import IOC_SOURCES
 
 runner = CliRunner()
 
@@ -55,6 +57,42 @@ def test_update_fetches_then_reuses_all_feeds(cache_env, payloads, monkeypatch):
         assert [row["source"] for row in report["matches"]] == ([source] if source else [])
         assert {row["status"] for row in report["coverage"]} == {"fresh"}
     assert len(requested) == len(payloads)
+
+
+@pytest.mark.parametrize("corruption", ["header", "truncated", "deflate"])
+def test_corrupt_phishtank_does_not_abort(cache_env, payloads, monkeypatch, corruption):
+    source = next(source for source in IOC_SOURCES if source.key == "phishtank")
+    broken = {
+        "header": b"not a gzip file",
+        "truncated": payloads[source.url][:-8],
+        "deflate": b"\x1f\x8b\x08" + b"\x00" * 7 + b"\x07",
+    }[corruption]
+    payloads[source.url] = broken
+
+    def serve(request):
+        return httpx.Response(200, content=payloads[str(request.url)])
+
+    monkeypatch.setattr(cli, "HTTP", lambda: HTTP(httpx.MockTransport(serve)))
+    result = runner.invoke(cli.app, ["update", "--format", "json"])
+    assert result.exit_code == 1, result.output
+    reports = {row["source"]: row for row in json.loads(result.output)["sources"]}
+    assert reports.pop("PhishTank") == {
+        "source": "PhishTank",
+        "status": "unavailable",
+        "error": "Feed response did not match the expected format",
+    }
+    assert len(reports) == len(payloads) - 1
+    assert {row["status"] for row in reports.values()} == {"downloaded"}
+
+    raw, _ = Cache().paths(source)
+    raw.write_bytes(broken)
+    result = runner.invoke(cli.app, ["check", "1.10.16.1", "--format", "json"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["verdict"] == "malicious"
+    assert [row["source"] for row in report["matches"]] == ["Spamhaus DROP IPv4"]
+    coverage = {row["source"]: row["status"] for row in report["coverage"]}
+    assert coverage["PhishTank"] == "unavailable"
 
 
 def test_missing_cache_and_report_file(cache_env, tmp_path):

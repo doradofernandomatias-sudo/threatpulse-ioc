@@ -1,5 +1,6 @@
 import gzip
 import json
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from ipaddress import ip_network
@@ -74,10 +75,14 @@ def parse_openphish(path: Path) -> Index:
 
 def parse_phishtank(path: Path) -> Index:
     index = Index()
-    with gzip.open(path, "rt", encoding="utf-8-sig") as data:
-        for entry in json.load(data):
-            if entry["verified"] == "yes" and entry["online"] == "yes":
-                add_url(index, entry["url"])
+    try:
+        with gzip.open(path, "rt", encoding="utf-8-sig") as data:
+            entries = json.load(data)
+    except (gzip.BadGzipFile, EOFError, zlib.error) as exc:
+        raise ValueError("Invalid PhishTank gzip data") from exc
+    for entry in entries:
+        if entry["verified"] == "yes" and entry["online"] == "yes":
+            add_url(index, entry["url"])
     return index
 
 
