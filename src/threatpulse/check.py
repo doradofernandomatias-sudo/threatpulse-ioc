@@ -1,11 +1,11 @@
-import re
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
 from urllib.parse import urlsplit, urlunsplit
 
+import idna
+
 Address = IPv4Address | IPv6Address
 Network = IPv4Network | IPv6Network
-LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 
 @dataclass(frozen=True)
@@ -49,11 +49,9 @@ def normalize_ip(value: str) -> Address:
 
 
 def normalize_domain(value: str) -> str:
-    domain = value.removesuffix(".").encode("idna").decode("ascii").lower()
+    domain = idna.encode(value, uts46=True, transitional=False).decode("ascii").removesuffix(".")
     labels = domain.split(".")
-    if len(domain) > 253 or len(labels) < 2 or labels[-1].isdigit():
-        raise ValueError("Invalid domain")
-    if not all(LABEL.fullmatch(label) for label in labels):
+    if len(labels) < 2 or labels[-1].isdigit():
         raise ValueError("Invalid domain")
     return domain
 
@@ -67,7 +65,8 @@ def normalize_url(value: str) -> Indicator:
         host = str(address)
         authority = f"[{host}]" if address.version == 6 else host
     except ValueError:
-        host = authority = normalize_domain(parsed.hostname)
+        raw_authority = parsed.netloc.rpartition("@")[2]
+        host = authority = normalize_domain(raw_authority.partition(":")[0])
     port = parsed.port
     if port is not None and port != {"http": 80, "https": 443}[parsed.scheme]:
         authority += f":{port}"

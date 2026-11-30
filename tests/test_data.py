@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from threatpulse.cache import Cache
-from threatpulse.check import normalize, verdict
+from threatpulse.check import Index, normalize, verdict
 from threatpulse.cves import metric, recent
 from threatpulse.http import HTTP, FetchError
 from threatpulse.report import Report, markdown
@@ -92,6 +92,17 @@ def test_cvss_legacy_fallback(key, version):
     cve = {"metrics": {key: [{"cvssData": {"baseScore": 0, "version": version}}]}}
     assert metric(cve) == (0.0, version)
     assert metric({}) == (None, None)
+
+
+def test_internationalized_domains_keep_distinct_indicators():
+    unicode_name = normalize("faß.de")
+    assert unicode_name == normalize("xn--fa-hia.de")
+    assert normalize("https://FAẞ.DE.:443/path").value == "https://xn--fa-hia.de/path"
+    assert normalize("https://example.ΟΣ/").host == normalize("example.ΟΣ").host
+
+    index = Index(domains={unicode_name.host})
+    assert index.matches(normalize("https://www.faß.de/"))
+    assert not index.matches(normalize("fass.de"))
 
 
 def test_verdict_priority_and_markdown_safety():
