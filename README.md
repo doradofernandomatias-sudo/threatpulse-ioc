@@ -78,7 +78,7 @@ with TTLs instead of scraping.
 | [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/) | IPv4 and IPv6 CIDRs | 1h | Follow Spamhaus DROP terms and attribution instructions; retain the feed's notices. |
 | [OpenPhish Community](https://openphish.com/phishing_feeds.html) | Phishing URLs | 12h | Community tier; follow [OpenPhish terms](https://openphish.com/terms.html), including redistribution restrictions. |
 | [PhishTank](https://phishtank.org/developer_info.php) | Verified online phishing URLs, gzip JSON | 12h | Use the published no-key bulk endpoint, subject to PhishTank's developer limits and terms. |
-| [CERT.pl](https://cert.pl/en/posts/2020/03/ostrzezenia_phishing/) | Harmful domains | 1h | Follow CERT.pl's blocklist use and reuse instructions. |
+| [CERT.pl](https://cert.pl/en/warning-list/) | Harmful domains | 1h | Follow CERT.pl's blocklist use and reuse instructions. |
 | [Emerging Threats Open](https://rules.emergingthreats.net/blockrules/) | Compromised IPs | 6h | Use the public Open list; confirm upstream license notices before redistribution. |
 | [CINS](https://cinsscore.com/) | Contextual IP reputation | 6h | Public list; check the publisher's terms before reuse beyond local lookups. |
 | [Tor Project](https://check.torproject.org/torbulkexitlist) | Tor exit IPs | 1h | Use as context only; review Tor Project terms before reusing the exit list. |
